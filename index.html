@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="googlebot" content="noindex, nofollow">
+  <title>蝦皮控制台</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: #111;
+      color: #eee;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 28rem;
+      padding: 1.5rem;
+      text-align: center;
+    }
+    a { color: #8ec8ff; }
+    .meta { color: #aaa; font-size: 0.9rem; margin-top: 1rem; }
+    .err { color: #f2b6b6; }
+  </style>
+</head>
+<body>
+  <main>
+    <p id="status">正在前往控制台…</p>
+    <p id="fallback-wrap" hidden>若沒有自動跳轉，請點：<a id="fallback" rel="noreferrer">開啟控制台</a></p>
+    <p class="meta">最後更新：<time id="updated">—</time></p>
+    <noscript><p class="err">請開啟 JavaScript 後再重新整理這一頁。</p></noscript>
+  </main>
+  <script>
+    (function () {
+      var statusEl = document.getElementById("status");
+      var updatedEl = document.getElementById("updated");
+      var fallback = document.getElementById("fallback");
+      var wrap = document.getElementById("fallback-wrap");
+      var bust = "t=" + Date.now();
+
+      function showUpdated(value) {
+        if (!value) return;
+        var d = new Date(value);
+        if (!isNaN(d.getTime())) {
+          updatedEl.dateTime = d.toISOString();
+          updatedEl.textContent = new Intl.DateTimeFormat("zh-TW", {
+            timeZone: "Asia/Taipei",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false
+          }).format(d) + "（台北時間）";
+        } else {
+          updatedEl.textContent = value;
+        }
+      }
+
+      function go(url, updated) {
+        fallback.href = url;
+        wrap.hidden = false;
+        showUpdated(updated);
+        location.replace(url);
+      }
+
+      function fail(msg) {
+        statusEl.className = "err";
+        statusEl.textContent = msg;
+      }
+
+      function readJson(text) {
+        var data = JSON.parse(text);
+        var url = data && (data.url || data.href || "").trim();
+        if (!url) throw new Error("missing url");
+        return { url: url, updated: data.updated_at || data.updated || "" };
+      }
+
+      function get(path) {
+        return fetch(path + "?" + bust, { cache: "no-store" }).then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.text();
+        });
+      }
+
+      get("url.json")
+        .then(function (text) { return readJson(text); })
+        .catch(function () {
+          return get("url.txt").then(function (text) {
+            var url = (text || "").trim().split(/\s+/)[0];
+            if (!url) throw new Error("empty");
+            return { url: url, updated: "" };
+          });
+        })
+        .then(function (info) { go(info.url, info.updated); })
+        .catch(function () {
+          fail("目前還沒有可用的網址，請稍後再試。");
+        });
+    })();
+  </script>
+</body>
+</html>
